@@ -5,14 +5,14 @@ import (
 	"os"
 	"reflect"
 
-	"github.com/Ankumeah/tinyReg/app"
+	"github.com/Ankumeah/tinyReg/env"
 )
 
 func LoadEnv() {
 	log.Println("Loading env")
 
-	t := reflect.TypeOf(app.App.Env)
-	v := reflect.ValueOf(&app.App.Env).Elem()
+	t := reflect.TypeOf(env.Env)
+	v := reflect.ValueOf(&env.Env).Elem()
 
 	for i := 0; i < t.NumField(); i++ {
 		field := t.Field(i)
@@ -21,8 +21,8 @@ func LoadEnv() {
 			log.Fatalf("Error: env name for %s unset. Exiting\n", field.Name)
 		}
 		envValue, ok := os.LookupEnv(envName)
-		envDefault, okDefault := field.Tag.Lookup("default")
 		if !ok {
+			envDefault, okDefault := field.Tag.Lookup("default")
 			if !okDefault {
 				log.Fatalf("Error: env var %s unset. Exiting\n", envName)
 			}

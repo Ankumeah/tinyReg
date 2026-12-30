@@ -5,17 +5,22 @@ import (
 	"net/http"
 
 	"github.com/Ankumeah/tinyReg/apis"
-	"github.com/Ankumeah/tinyReg/app"
+	"github.com/Ankumeah/tinyReg/env"
+	"github.com/Ankumeah/tinyReg/middlewares"
 )
 
 func main() {
 	LoadEnv()
+	LoadStorage()
 
 	mux := http.NewServeMux()
 	apis.Handle(mux)
 
-	log.Println("Serving on " + app.App.Env.Host)
-	if err := http.ListenAndServe(app.App.Env.Host, mux); err != nil {
+	log.Println("Serving on " + env.Env.Host)
+	if err := http.ListenAndServe(
+		env.Env.Host,
+		middlewares.Log(mux),
+	); err != nil {
 		log.Fatalf("Error while serving: %v\n", err)
 	}
 }

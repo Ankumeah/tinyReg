@@ -1,9 +1,11 @@
 default: run
 
+set dotenv-filename := "example.env"
+
 run:
   CGO_ENABLED=0 go run .
 
-ci ci = "":
+ci ci="":
   #! /bin/sh
 
   if test -n '{{ ci }}'; then
