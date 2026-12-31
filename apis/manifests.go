@@ -8,8 +8,8 @@ import (
 	"strconv"
 
 	"github.com/Ankumeah/tinyReg/app"
+	"github.com/Ankumeah/tinyReg/errs"
 	"github.com/Ankumeah/tinyReg/modals"
-	"github.com/Ankumeah/tinyReg/storage"
 )
 
 func manifests(root Route) {
@@ -27,8 +27,8 @@ func manifests(root Route) {
 				return
 			}
 
-			size, hash, err := app.App.Storage.CheckManifest(image)
-			if errors.Is(err, storage.InvalidManifest) {
+			size, err := app.App.Storage.CheckManifest(image)
+			if errors.Is(err, errs.InvalidManifest) {
 				w.WriteHeader(http.StatusNotFound)
 				w.Write([]byte(err.Error()))
 				return
@@ -38,10 +38,20 @@ func manifests(root Route) {
 				return
 			}
 
-			// TODO: Read content type from  DB
-			w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
+			manifest, err := app.App.DB.GetManifest(r.Context(), image)
+			if errors.Is(err, errs.InvalidManifest) {
+				w.WriteHeader(http.StatusNotFound)
+				w.Write([]byte(err.Error()))
+				return
+			} else if err != nil {
+				log.Println(err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+
+			w.Header().Set("Content-Type", manifest.Typ)
 			w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
-			w.Header().Set("Docker-Content-Digest", "sha256:"+hash)
+			w.Header().Set("Docker-Content-Digest", "sha256:"+manifest.Hash)
 		},
 	)
 
@@ -59,8 +69,8 @@ func manifests(root Route) {
 				return
 			}
 
-			manifest, hash, err := app.App.Storage.GetManifest(image)
-			if errors.Is(err, storage.InvalidManifest) {
+			mFile, err := app.App.Storage.GetManifest(image)
+			if errors.Is(err, errs.InvalidManifest) {
 				w.WriteHeader(http.StatusNotFound)
 				w.Write([]byte(err.Error()))
 				return
@@ -69,17 +79,28 @@ func manifests(root Route) {
 				w.WriteHeader(http.StatusInternalServerError)
 				return
 			}
-			defer manifest.Close()
+			defer mFile.Close()
 
-			_, err = io.Copy(w, manifest)
+			manifest, err := app.App.DB.GetManifest(r.Context(), image)
+			if errors.Is(err, errs.InvalidManifest) {
+				w.WriteHeader(http.StatusNotFound)
+				w.Write([]byte(err.Error()))
+				return
+			} else if err != nil {
+				log.Println(err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+
+			_, err = io.Copy(w, mFile)
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
 				return
 			}
 
-			w.Header().Set("Docker-Content-Digest", "sha256:"+hash)
-			w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
+			w.Header().Set("Docker-Content-Digest", "sha256:"+manifest.Hash)
+			w.Header().Set("Content-Type", manifest.Typ)
 		},
 	)
 
@@ -104,12 +125,30 @@ func manifests(root Route) {
 				return
 			}
 
-			hash, err := app.App.Storage.WriteMainfest(image, r.Body)
-			if errors.Is(err, storage.InvalidJSON) || errors.Is(err, storage.InvalidDigest) {
+			hash, typ, err := app.App.Storage.WriteMainfest(image, r.Body)
+			if errors.Is(err, errs.InvalidJSON) || errors.Is(err, errs.InvalidDigest) {
 				w.WriteHeader(http.StatusBadRequest)
 				w.Write([]byte(err.Error()))
 				return
 			} else if err != nil {
+				log.Println(err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+
+			if typ == nil {
+				typ = new(string)
+				*typ = r.Header.Get("Content-Type")
+			}
+
+			if err := app.App.DB.UpdateManifest(
+				r.Context(),
+				image,
+				modals.Manifest{
+					Hash: hash,
+					Typ:  *typ,
+				},
+			); err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
 				return

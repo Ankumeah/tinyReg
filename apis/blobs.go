@@ -11,8 +11,8 @@ import (
 	"uuid"
 
 	"github.com/Ankumeah/tinyReg/app"
+	"github.com/Ankumeah/tinyReg/errs"
 	"github.com/Ankumeah/tinyReg/modals"
-	"github.com/Ankumeah/tinyReg/storage"
 )
 
 var activeUploads = map[string]modals.Image{}
@@ -23,7 +23,7 @@ func blobs(root Route) {
 		"HEAD /{owner}/{image}/blobs/{ref}",
 		func(w http.ResponseWriter, r *http.Request) {
 			size, err := app.App.Storage.CheckBlob(r.PathValue("ref"))
-			if errors.Is(err, storage.InvalidBlob) {
+			if errors.Is(err, errs.InvalidBlob) {
 				w.WriteHeader(http.StatusNotFound)
 				w.Write([]byte(err.Error()))
 				return
@@ -49,7 +49,7 @@ func blobs(root Route) {
 			}
 
 			blob, err := app.App.Storage.GetBlob(hash)
-			if errors.Is(err, storage.InvalidBlob) {
+			if errors.Is(err, errs.InvalidBlob) {
 				w.WriteHeader(http.StatusNotFound)
 				w.Write([]byte(err.Error()))
 				return
@@ -138,7 +138,7 @@ func blobs(root Route) {
 			defer r.Body.Close()
 
 			err := app.App.Storage.WriteBlob(hash, r.Body)
-			if errors.Is(err, storage.MismatchedDigest) {
+			if errors.Is(err, errs.MismatchedDigest) {
 				w.WriteHeader(http.StatusBadRequest)
 				w.Write([]byte(err.Error()))
 				return

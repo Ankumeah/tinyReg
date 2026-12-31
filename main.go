@@ -12,6 +12,7 @@ import (
 func main() {
 	LoadEnv()
 	LoadStorage()
+	LoadDB()
 
 	mux := http.NewServeMux()
 	apis.Handle(mux)
