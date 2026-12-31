@@ -2,6 +2,7 @@ package apis
 
 import (
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -17,25 +18,56 @@ import (
 var activeUploads = map[string]modals.Image{}
 var uploadsMapMU = sync.RWMutex{}
 
-func uploadImage(root Route) {
+func blobs(root Route) {
 	root.Handle(
 		"HEAD /{owner}/{image}/blobs/{ref}",
 		func(w http.ResponseWriter, r *http.Request) {
 			size, err := app.App.Storage.CheckBlob(r.PathValue("ref"))
+			if errors.Is(err, storage.InvalidBlob) {
+				w.WriteHeader(http.StatusNotFound)
+				w.Write([]byte(err.Error()))
+				return
+			}
 			if err != nil {
 				log.Println(err)
 				w.WriteHeader(http.StatusInternalServerError)
 				return
 			}
 
-			if size < 0 {
-				w.WriteHeader(http.StatusNotFound)
+			w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+		},
+	)
+
+	root.Handle(
+		"GET /{owner}/{image}/blobs/{ref}",
+		func(w http.ResponseWriter, r *http.Request) {
+			hash, ok := strings.CutPrefix(r.PathValue("ref"), "sha256:")
+			if !ok {
+				w.WriteHeader(http.StatusBadRequest)
+				w.Write([]byte("Expected sha256 digest"))
 				return
 			}
 
-			w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
-			w.WriteHeader(http.StatusOK)
-			return
+			blob, err := app.App.Storage.GetBlob(hash)
+			if errors.Is(err, storage.InvalidBlob) {
+				w.WriteHeader(http.StatusNotFound)
+				w.Write([]byte(err.Error()))
+				return
+			} else if err != nil {
+				log.Println(err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			defer blob.Close()
+
+			_, err = io.Copy(w, blob)
+			if err != nil {
+				log.Println(err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+
+			w.Header().Set("Docker-Content-Digest", r.PathValue("ref"))
 		},
 	)
 
@@ -117,44 +149,6 @@ func uploadImage(root Route) {
 			}
 
 			w.Header().Set("Location", "/v2/"+image.String()+"/blobs/sha256:"+hash)
-			w.Header().Set("Docker-Content-Digest", "sha256:"+hash)
-			w.WriteHeader(http.StatusCreated)
-		},
-	)
-
-	root.Handle(
-		"PUT /{owner}/{image}/manifests/{ref}",
-		func(w http.ResponseWriter, r *http.Request) {
-			if r.Body == nil {
-				w.WriteHeader(http.StatusBadRequest)
-				w.Write([]byte("Expected body"))
-				return
-			}
-			defer r.Body.Close()
-
-			image, ok := modals.NewImage(
-				r.PathValue("owner"),
-				r.PathValue("image"),
-				r.PathValue("ref"),
-			)
-			if !ok {
-				w.WriteHeader(http.StatusBadRequest)
-				w.Write([]byte("Invalid image"))
-				return
-			}
-
-			hash, err := app.App.Storage.WriteMainfest(image, r.Body)
-			if errors.Is(err, storage.InvalidJSON) || errors.Is(err, storage.InvalidDigest) {
-				w.WriteHeader(http.StatusBadRequest)
-				w.Write([]byte(err.Error()))
-				return
-			} else if err != nil {
-				log.Println(err)
-				w.WriteHeader(http.StatusInternalServerError)
-				return
-			}
-
-			w.Header().Set("Location", "/v2/"+image.String()+"/manifests/"+r.PathValue("ref"))
 			w.Header().Set("Docker-Content-Digest", "sha256:"+hash)
 			w.WriteHeader(http.StatusCreated)
 		},
