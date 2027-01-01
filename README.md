@@ -32,3 +32,14 @@ used as personal registory or an internal tool
 
 ## What is supported
 Check [spec.md](./spec.md)
+
+## Hold on a minute.. where is auth?
+There is none (atleast for now). If you want auth then you will have
+to use a reverse proxy that handles that for you
+
+_orrrrrrrrrrrr_
+
+You couldddd mabey, just mabey fork this repo and impliment it
+and while you are at it might as well star this repo _wink wink_
+
+Good luck!
