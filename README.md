@@ -1,0 +1,24 @@
+# tinyReg
+
+tinyReg as the name implies, is a tiny and minimal [OCI registory](https://www.ibm.com/think/topics/container-registry)
+
+## Use case
+tinyReg is in no way a registory to use at scale.
+It only impliments very basic features, it is expected to be
+used as personal registory or an internal tool
+
+## How to run
+> [!NOTE]
+> Check [example.env](./example.env) for specific settings
+
+- Compile from source
+  > [!NOTE]
+  > [go](https://go.dev) is required
+
+  ```sh
+  go build -ldflags='-s -w' -o tinyreg .
+  ./tinyreg
+  ```
+
+## What is supported
+Check [spec.md](./spec.md)
