@@ -22,5 +22,13 @@ used as personal registory or an internal tool
   ./tinyreg
   ```
 
+- Build Docker image
+  > [!NOTE]
+  > Requires [docker](https://www.docker.com/)
+  ```sh
+  docker build . -t tinyreg
+  docker run --name tinyreg -p 8000:8000 -e HOST=0.0.0.0:8000 -v ./build:/opt/tinyreg/storage tinyreg
+  ```
+
 ## What is supported
 Check [spec.md](./spec.md)
