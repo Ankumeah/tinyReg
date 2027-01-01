@@ -1,5 +1,7 @@
 # tinyReg
 
+![logo](./logo.png)
+
 tinyReg as the name implies, is a tiny and minimal [OCI registory](https://www.ibm.com/think/topics/container-registry)
 
 ## Use case
