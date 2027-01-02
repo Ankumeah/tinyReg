@@ -10,4 +10,5 @@ func Handle(mux *http.ServeMux) {
 	ping(apiRoute)
 	blobs(apiRoute)
 	manifests(apiRoute)
+	tags(apiRoute)
 }

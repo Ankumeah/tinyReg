@@ -30,6 +30,8 @@ type Image struct {
 	Owner string
 	Name  string
 	Ref   string
+
+	Tagged bool
 }
 
 func NewImage(owner string, name string, ref string) (Image, bool) {
@@ -47,6 +49,7 @@ func NewImage(owner string, name string, ref string) (Image, bool) {
 			if !imageRegex.MatchString(ref) {
 				return image, false
 			}
+			image.Tagged = true
 		}
 	}
 
